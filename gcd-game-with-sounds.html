@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>最大公约数游戏</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    
+    <!-- Tailwind 配置 -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#4F46E5',
+                        secondary: '#10B981',
+                        accent: '#F59E0B',
+                        danger: '#EF4444',
+                        dark: '#1F2937',
+                        light: '#F3F4F6'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .number-animation {
+                animation: pulse 1s ease-in-out;
+            }
+            .victory-animation {
+                animation: victory 0.5s ease-in-out infinite alternate;
+            }
+            .shake {
+                animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both;
+            }
+            .float {
+                animation: float 3s ease-in-out infinite;
+            }
+        }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+        
+        @keyframes victory {
+            from { transform: scale(1); box-shadow: 0 0 20px rgba(79, 70, 229, 0.5); }
+            to { transform: scale(1.05); box-shadow: 0 0 30px rgba(79, 70, 229, 0.8); }
+        }
+        
+        @keyframes shake {
+            10%, 90% { transform: translateX(-1px); }
+            20%, 80% { transform: translateX(2px); }
+            30%, 50%, 70% { transform: translateX(-3px); }
+            40%, 60% { transform: translateX(3px); }
+        }
+        
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+            100% { transform: translateY(0px); }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-indigo-50 to-purple-50 min-h-screen flex flex-col items-center justify-center font-sans">
+    <!-- 游戏容器 -->
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-lg overflow-hidden transform transition-all duration-300 hover:shadow-xl">
+        <!-- 标题栏 -->
+        <div class="bg-primary text-white p-6 text-center">
+            <h1 class="text-[clamp(1.5rem,5vw,2rem)] font-bold">最大公约数游戏</h1>
+            <p class="text-indigo-100 mt-1">找出两个数的最大公约数</p>
+        </div>
+        
+        <!-- 分数显示 -->
+        <div class="bg-light px-6 py-3 flex justify-between items-center border-b border-gray-200">
+            <div class="flex items-center">
+                <i class="fa fa-star text-accent mr-2"></i>
+                <span class="font-medium">分数:</span>
+            </div>
+            <div id="score" class="text-xl font-bold text-primary">0</div>
+        </div>
+        
+        <!-- 游戏区域 -->
+        <div class="p-8">
+            <!-- 数字显示区 -->
+            <div class="flex justify-center items-center gap-6 mb-8">
+                <div id="number1" class="w-20 h-20 bg-primary/10 rounded-full flex items-center justify-center text-3xl font-bold text-primary number-animation">
+                    0
+                </div>
+                <span class="text-gray-500 text-xl">和</span>
+                <div id="number2" class="w-20 h-20 bg-primary/10 rounded-full flex items-center justify-center text-3xl font-bold text-primary number-animation">
+                    0
+                </div>
+            </div>
+            
+            <!-- 输入区域 -->
+            <div class="mb-6">
+                <div class="flex gap-3">
+                    <input 
+                        type="number" 
+                        id="userAnswer" 
+                        min="1" 
+                        class="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary outline-none transition-all"
+                        placeholder="输入最大公约数"
+                        required
+                    >
+                    <button 
+                        id="submitBtn" 
+                        class="bg-primary hover:bg-primary/90 text-white px-6 py-3 rounded-lg font-medium transition-all transform hover:scale-105 active:scale-95"
+                    >
+                        提交
+                    </button>
+                </div>
+            </div>
+            
+            <!-- 约数显示区 -->
+            <div id="divisorsContainer" class="mt-6 hidden">
+                <div class="bg-light rounded-lg p-4 mb-4">
+                    <h3 id="divisorsTitle1" class="font-medium text-gray-700 mb-2"></h3>
+                    <div id="divisorsList1" class="flex flex-wrap gap-2"></div>
+                </div>
+                <div class="bg-light rounded-lg p-4">
+                    <h3 id="divisorsTitle2" class="font-medium text-gray-700 mb-2"></h3>
+                    <div id="divisorsList2" class="flex flex-wrap gap-2"></div>
+                </div>
+            </div>
+            
+            <!-- 反馈信息 -->
+            <div id="feedback" class="mt-4 text-center hidden"></div>
+        </div>
+    </div>
+    
+    <!-- 胜利弹窗 -->
+    <div id="victoryModal" class="fixed inset-0 bg-black/70 flex items-center justify-center z-50 hidden">
+        <div class="bg-white rounded-2xl p-8 max-w-md w-full mx-4 victory-animation">
+            <div class="text-center">
+                <div class="text-6xl mb-4">🎉</div>
+                <h2 class="text-2xl font-bold text-primary mb-2">恭喜你胜利了！</h2>
+                <p class="text-gray-600 mb-6">你成功达到了100分！</p>
+                <button id="restartBtn" class="bg-primary hover:bg-primary/90 text-white px-6 py-3 rounded-lg font-medium transition-all">
+                    再来一局
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // 音效系统 - 使用Web Audio API
+        class SoundEffects {
+            constructor() {
+                this.audioContext = null;
+                // 尝试初始化音频上下文（处理浏览器自动播放限制）
+                this.initAudioContext();
+                
+                // 绑定事件以在用户交互时启用音频
+                document.addEventListener('click', () => this.initAudioContext(), { once: true });
+                document.addEventListener('keydown', () => this.initAudioContext(), { once: true });
+            }
+            
+            // 初始化音频上下文
+            initAudioContext() {
+                if (!this.audioContext && typeof AudioContext !== 'undefined') {
+                    this.audioContext = new AudioContext();
+                }
+            }
+            
+            // 生成正弦波 oscillator
+            createOscillator(type = 'sine', frequency = 440, detune = 0) {
+                if (!this.audioContext) return null;
+                
+                const oscillator = this.audioContext.createOscillator();
+                oscillator.type = type;
+                oscillator.frequency.setValueAtTime(frequency, this.audioContext.currentTime);
+                oscillator.detune.setValueAtTime(detune, this.audioContext.currentTime);
+                
+                return oscillator;
+            }
+            
+            // 生成增益节点
+            createGainNode(gain = 0.1) {
+                if (!this.audioContext) return null;
+                
+                const gainNode = this.audioContext.createGain();
+                gainNode.gain.setValueAtTime(gain, this.audioContext.currentTime);
+                
+                return gainNode;
+            }
+            
+            // 正确答案音效 - 上升的双音和弦
+            playCorrectSound() {
+                if (!this.audioContext) return;
+                
+                // 主音
+                const oscillator1 = this.createOscillator('sine', 660); // E5
+                const gainNode1 = this.createGainNode(0.1);
+                
+                // 和声
+                const oscillator2 = this.createOscillator('sine', 880); // A5
+                const gainNode2 = this.createGainNode(0.08);
+                
+                // 连接节点
+                oscillator1.connect(gainNode1);
+                gainNode1.connect(this.audioContext.destination);
+                
+                oscillator2.connect(gainNode2);
+                gainNode2.connect(this.audioContext.destination);
+                
+                // 音量包络
+                const now = this.audioContext.currentTime;
+                gainNode1.gain.setValueAtTime(0, now);
+                gainNode1.gain.linearRampToValueAtTime(0.1, now + 0.05);
+                gainNode1.gain.linearRampToValueAtTime(0.02, now + 0.3);
+                
+                gainNode2.gain.setValueAtTime(0, now);
+                gainNode2.gain.linearRampToValueAtTime(0.08, now + 0.05);
+                gainNode2.gain.linearRampToValueAtTime(0.01, now + 0.3);
+                
+                // 开始播放并设置停止时间
+                oscillator1.start(now);
+                oscillator1.stop(now + 0.3);
+                
+                oscillator2.start(now);
+                oscillator2.stop(now + 0.3);
+            }
+            
+            // 错误答案音效 - 下降的单音
+            playWrongSound() {
+                if (!this.audioContext) return;
+                
+                const oscillator = this.createOscillator('sine', 550); // G5
+                const gainNode = this.createGainNode(0.1);
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(this.audioContext.destination);
+                
+                // 频率包络 - 下降音高
+                const now = this.audioContext.currentTime;
+                oscillator.frequency.setValueAtTime(550, now);
+                oscillator.frequency.linearRampToValueAtTime(220, now + 0.3); // 下降到 A3
+                
+                // 音量包络
+                gainNode.gain.setValueAtTime(0, now);
+                gainNode.gain.linearRampToValueAtTime(0.1, now + 0.05);
+                gainNode.gain.linearRampToValueAtTime(0, now + 0.3);
+                
+                // 开始播放并设置停止时间
+                oscillator.start(now);
+                oscillator.stop(now + 0.3);
+            }
+            
+            // 胜利音效 - 上升音阶
+            playVictorySound() {
+                if (!this.audioContext) return;
+                
+                const notes = [440, 523.25, 659.25, 880]; // A4, C5, E5, A5
+                const duration = 0.2;
+                const now = this.audioContext.currentTime;
+                
+                notes.forEach((frequency, index) => {
+                    const oscillator = this.createOscillator('sine', frequency);
+                    const gainNode = this.createGainNode(0.1);
+                    
+                    oscillator.connect(gainNode);
+                    gainNode.connect(this.audioContext.destination);
+                    
+                    // 音量包络
+                    gainNode.gain.setValueAtTime(0, now + index * duration);
+                    gainNode.gain.linearRampToValueAtTime(0.1, now + index * duration + 0.05);
+                    gainNode.gain.linearRampToValueAtTime(0, now + (index + 1) * duration);
+                    
+                    // 播放音符
+                    oscillator.start(now + index * duration);
+                    oscillator.stop(now + (index + 1) * duration);
+                });
+            }
+        }
+        
+        // 初始化音效系统
+        const soundEffects = new SoundEffects();
+        
+        // 游戏状态
+        let state = {
+            number1: 0,
+            number2: 0,
+            score: 0,
+            gameOver: false
+        };
+        
+        // DOM 元素
+        const number1El = document.getElementById('number1');
+        const number2El = document.getElementById('number2');
+        const userAnswerEl = document.getElementById('userAnswer');
+        const submitBtnEl = document.getElementById('submitBtn');
+        const scoreEl = document.getElementById('score');
+        const divisorsContainerEl = document.getElementById('divisorsContainer');
+        const divisorsTitle1El = document.getElementById('divisorsTitle1');
+        const divisorsList1El = document.getElementById('divisorsList1');
+        const divisorsTitle2El = document.getElementById('divisorsTitle2');
+        const divisorsList2El = document.getElementById('divisorsList2');
+        const feedbackEl = document.getElementById('feedback');
+        const victoryModalEl = document.getElementById('victoryModal');
+        const restartBtnEl = document.getElementById('restartBtn');
+        
+        // 生成1-100之间的随机数
+        function getRandomNumber() {
+            return Math.floor(Math.random() * 100) + 1;
+        }
+        
+        // 计算最大公约数
+        function gcd(a, b) {
+            while (b !== 0) {
+                let temp = b;
+                b = a % b;
+                a = temp;
+            }
+            return a;
+        }
+        
+        // 获取一个数的所有约数
+        function getDivisors(n) {
+            const divisors = [];
+            for (let i = 1; i <= n; i++) {
+                if (n % i === 0) {
+                    divisors.push(i);
+                }
+            }
+            return divisors;
+        }
+        
+        // 获取两个数的所有公约数
+        function getCommonDivisors(a, b) {
+            const divisorsA = getDivisors(a);
+            const divisorsB = getDivisors(b);
+            return divisorsA.filter(d => divisorsB.includes(d));
+        }
+        
+        // 检查两个数是否有至少2个公约数
+        function hasEnoughCommonDivisors(a, b) {
+            return getCommonDivisors(a, b).length >= 2;
+        }
+        
+        // 生成符合条件的两个数
+        function generateNumbers() {
+            let num1, num2;
+            
+            do {
+                num1 = getRandomNumber();
+                do {
+                    num2 = getRandomNumber();
+                } while (num1 === num2); // 确保两个数不同
+            } while (!hasEnoughCommonDivisors(num1, num2)); // 确保有至少2个公约数
+            
+            return { num1, num2 };
+        }
+        
+        // 显示约数并标记公约数
+        function displayDivisors() {
+            const divisors1 = getDivisors(state.number1);
+            const divisors2 = getDivisors(state.number2);
+            const commonDivisors = getCommonDivisors(state.number1, state.number2);
+            
+            // 清空之前的内容
+            divisorsList1El.innerHTML = '';
+            divisorsList2El.innerHTML = '';
+            
+            // 设置标题
+            divisorsTitle1El.textContent = `${state.number1}的所有约数：`;
+            divisorsTitle2El.textContent = `${state.number2}的所有约数：`;
+            
+            // 显示第一个数的约数
+            divisors1.forEach(divisor => {
+                const div = document.createElement('div');
+                div.className = `px-2 py-1 rounded ${commonDivisors.includes(divisor) ? 'bg-danger/20 text-danger font-medium' : 'bg-gray-200 text-gray-700'}`;
+                div.textContent = divisor;
+                divisorsList1El.appendChild(div);
+            });
+            
+            // 显示第二个数的约数
+            divisors2.forEach(divisor => {
+                const div = document.createElement('div');
+                div.className = `px-2 py-1 rounded ${commonDivisors.includes(divisor) ? 'bg-danger/20 text-danger font-medium' : 'bg-gray-200 text-gray-700'}`;
+                div.textContent = divisor;
+                divisorsList2El.appendChild(div);
+            });
+            
+            // 显示约数容器
+            divisorsContainerEl.classList.remove('hidden');
+        }
+        
+        // 更新游戏状态
+        function updateGame() {
+            // 生成新的数字
+            const { num1, num2 } = generateNumbers();
+            state.number1 = num1;
+            state.number2 = num2;
+            
+            // 更新显示
+            number1El.textContent = num1;
+            number2El.textContent = num2;
+            
+            // 添加动画效果
+            number1El.classList.add('number-animation');
+            number2El.classList.add('number-animation');
+            
+            // 移除动画类以便下次可以再次触发
+            setTimeout(() => {
+                number1El.classList.remove('number-animation');
+                number2El.classList.remove('number-animation');
+            }, 1000);
+            
+            // 清空输入
+            userAnswerEl.value = '';
+            userAnswerEl.focus();
+            
+            // 隐藏约数和反馈
+            divisorsContainerEl.classList.add('hidden');
+            feedbackEl.classList.add('hidden');
+            
+            // 确保按钮可点击
+            submitBtnEl.disabled = false;
+            submitBtnEl.classList.remove('opacity-50', 'cursor-not-allowed');
+        }
+        
+        // 处理答案提交
+        function handleAnswerSubmit() {
+            if (state.gameOver) return;
+            
+            // 获取用户输入
+            const userAnswer = parseInt(userAnswerEl.value, 10);
+            
+            // 验证输入
+            if (isNaN(userAnswer) || userAnswer < 1) {
+                feedbackEl.textContent = "请输入有效的正整数";
+                feedbackEl.className = 'mt-4 text-center text-danger font-medium';
+                userAnswerEl.classList.add('shake');
+                setTimeout(() => {
+                    userAnswerEl.classList.remove('shake');
+                }, 500);
+                return;
+            }
+            
+            // 暂时禁用按钮防止重复提交
+            submitBtnEl.disabled = true;
+            submitBtnEl.classList.add('opacity-50', 'cursor-not-allowed');
+            
+            const correctAnswer = gcd(state.number1, state.number2);
+            
+            // 显示约数
+            displayDivisors();
+            
+            // 显示反馈并播放相应音效
+            feedbackEl.classList.remove('hidden');
+            if (userAnswer === correctAnswer) {
+                // 正确答案
+                state.score += 10;
+                feedbackEl.textContent = `正确！+10分`;
+                feedbackEl.className = 'mt-4 text-center text-secondary font-medium';
+                scoreEl.textContent = state.score;
+                scoreEl.classList.add('text-secondary');
+                
+                // 播放正确音效
+                soundEffects.playCorrectSound();
+                
+                // 检查是否达到100分
+                if (state.score >= 100) {
+                    state.gameOver = true;
+                    // 播放胜利音效
+                    soundEffects.playVictorySound();
+                    setTimeout(() => {
+                        victoryModalEl.classList.remove('hidden');
+                    }, 1000);
+                    return;
+                }
+            } else {
+                // 错误答案
+                feedbackEl.textContent = `错误！正确答案是 ${correctAnswer}`;
+                feedbackEl.className = 'mt-4 text-center text-danger font-medium';
+                userAnswerEl.classList.add('shake');
+                setTimeout(() => {
+                    userAnswerEl.classList.remove('shake');
+                }, 500);
+                
+                // 播放错误音效
+                soundEffects.playWrongSound();
+            }
+            
+            // 3秒后更新游戏
+            setTimeout(updateGame, 3000);
+        }
+        
+        // 重启游戏
+        function restartGame() {
+            state.score = 0;
+            state.gameOver = false;
+            scoreEl.textContent = '0';
+            scoreEl.classList.remove('text-secondary');
+            victoryModalEl.classList.add('hidden');
+            updateGame();
+        }
+        
+        // 添加键盘支持（按Enter键提交）
+        function handleKeyPress(e) {
+            if (e.key === 'Enter') {
+                handleAnswerSubmit();
+            }
+        }
+        
+        // 事件监听
+        submitBtnEl.addEventListener('click', handleAnswerSubmit);
+        userAnswerEl.addEventListener('keypress', handleKeyPress);
+        restartBtnEl.addEventListener('click', restartGame);
+        
+        // 初始化游戏
+        updateGame();
+    </script>
+</body>
+</html>
+    
